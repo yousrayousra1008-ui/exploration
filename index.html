@@ -1,0 +1,242 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🚀 Space Game Ultra</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="ui">
+    <div>❤️ <span id="health">100</span></div>
+    <div>🌍 <span id="level">1</span></div>
+    <div>🏆 <span id="score">0</span></div>
+    <div>⚡ Power: <span id="power">Normal</span></div>
+    <button onclick="restartGame()">Restart</button>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
+// =========================
+// FILE: style.css
+// =========================
+body {
+  margin: 0;
+  overflow: hidden;
+  background: black;
+  color: white;
+  font-family: Arial;
+}
+
+#ui {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(0,0,0,0.6);
+  padding: 10px;
+  border-radius: 10px;
+}
+
+button {
+  margin-top: 8px;
+  padding: 6px 10px;
+  background: #0ea5e9;
+  border: none;
+  border-radius: 5px;
+  color: white;
+}
+
+// =========================
+// FILE: script.js
+// =========================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let player = { x: 200, y: 200, size: 20, health: 100, speed: 5 };
+let bullets = [];
+let enemyBullets = [];
+let enemies = [];
+let particles = [];
+let stars = [];
+let level = 1;
+let score = 0;
+let power = "Normal";
+
+// ⭐ Stars
+for (let i = 0; i < 120; i++) {
+  stars.push({ x: Math.random()*canvas.width, y: Math.random()*canvas.height, size: Math.random()*2 });
+}
+
+function drawStars() {
+  ctx.fillStyle = 'white';
+  stars.forEach(s => {
+    ctx.fillRect(s.x, s.y, s.size, s.size);
+    s.y += 0.7;
+    if (s.y > canvas.height) s.y = 0;
+  });
+}
+
+function spawnEnemies() {
+  enemies = [];
+
+  if (level % 5 === 0) {
+    enemies.push({ x: canvas.width/2, y: 100, size: 60, health: 500, speed: 1, boss: true });
+    return;
+  }
+
+  for (let i = 0; i < level + 3; i++) {
+    enemies.push({
+      x: Math.random()*canvas.width,
+      y: Math.random()*canvas.height,
+      size: 20,
+      health: 40 + level * 10,
+      speed: 1 + level * 0.2,
+      type: Math.random() > 0.5 ? 'fast' : 'tank'
+    });
+  }
+}
+
+spawnEnemies();
+
+let keys = {};
+document.addEventListener('keydown', e => keys[e.key] = true);
+document.addEventListener('keyup', e => keys[e.key] = false);
+
+canvas.addEventListener('click', () => {
+  if (power === "Laser") {
+    bullets.push({ x: player.x, y: player.y, dx: 12, dy: 0, size: 10 });
+  } else {
+    bullets.push({ x: player.x, y: player.y, dx: 7, dy: 0, size: 5 });
+  }
+});
+
+function createExplosion(x, y) {
+  for (let i = 0; i < 15; i++) {
+    particles.push({
+      x, y,
+      dx: (Math.random()-0.5)*5,
+      dy: (Math.random()-0.5)*5,
+      life: 40
+    });
+  }
+}
+
+function update() {
+  if (keys['w']) player.y -= player.speed;
+  if (keys['s']) player.y += player.speed;
+  if (keys['a']) player.x -= player.speed;
+  if (keys['d']) player.x += player.speed;
+
+  bullets.forEach(b => b.x += b.dx);
+
+  enemies.forEach(e => {
+    let dx = player.x - e.x;
+    let dy = player.y - e.y;
+    let dist = Math.sqrt(dx*dx + dy*dy);
+
+    if (e.boss) {
+      if (Math.random() < 0.05) {
+        enemyBullets.push({ x: e.x, y: e.y, dx: dx/dist * 6, dy: dy/dist * 6 });
+      }
+    } else {
+      e.x += dx/dist * e.speed;
+      e.y += dy/dist * e.speed;
+      if (Math.random() < 0.01) {
+        enemyBullets.push({ x: e.x, y: e.y, dx: dx/dist * 4, dy: dy/dist * 4 });
+      }
+    }
+
+    if (dist < 20) player.health -= 0.4;
+  });
+
+  enemyBullets.forEach(b => {
+    b.x += b.dx;
+    b.y += b.dy;
+    if (Math.abs(b.x - player.x) < 20 && Math.abs(b.y - player.y) < 20) {
+      player.health -= 5;
+    }
+  });
+
+  bullets.forEach(b => {
+    enemies.forEach(e => {
+      if (Math.abs(b.x - e.x) < 20 && Math.abs(b.y - e.y) < 20) {
+        e.health -= 20;
+        createExplosion(e.x, e.y);
+        score += 10;
+
+        if (Math.random() < 0.1) power = "Laser";
+      }
+    });
+  });
+
+  particles.forEach(p => {
+    p.x += p.dx;
+    p.y += p.dy;
+    p.life--;
+  });
+
+  particles = particles.filter(p => p.life > 0);
+  enemies = enemies.filter(e => e.health > 0);
+
+  if (enemies.length === 0) {
+    level++;
+    spawnEnemies();
+  }
+
+  document.getElementById('health').innerText = Math.floor(player.health);
+  document.getElementById('level').innerText = level;
+  document.getElementById('score').innerText = score;
+  document.getElementById('power').innerText = power;
+}
+
+function draw() {
+  ctx.fillStyle = 'black';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  drawStars();
+
+  ctx.fillStyle = 'cyan';
+  ctx.fillRect(player.x, player.y, player.size, player.size);
+
+  ctx.fillStyle = 'yellow';
+  bullets.forEach(b => ctx.fillRect(b.x, b.y, b.size, b.size));
+
+  ctx.fillStyle = 'orange';
+  enemyBullets.forEach(b => ctx.fillRect(b.x, b.y, 5, 5));
+
+  ctx.fillStyle = 'red';
+  enemies.forEach(e => ctx.fillRect(e.x, e.y, e.size, e.size));
+
+  ctx.fillStyle = 'white';
+  particles.forEach(p => ctx.fillRect(p.x, p.y, 2, 2));
+}
+
+function gameLoop() {
+  update();
+  draw();
+  if (player.health > 0) {
+    requestAnimationFrame(gameLoop);
+  } else {
+    alert('💀 Game Over | Score: ' + score);
+  }
+}
+
+gameLoop();
+
+function restartGame() {
+  player.health = 100;
+  level = 1;
+  score = 0;
+  power = "Normal";
+  spawnEnemies();
+  gameLoop();
+}
+
+
